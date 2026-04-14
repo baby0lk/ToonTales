@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Console Error Capture</title>
+    <script>
+        // Capture all console errors
+        window.errors = [];
+        window.addEventListener('error', function(e) {
+            window.errors.push({
+                type: 'error',
+                message: e.message,
+                filename: e.filename,
+                lineno: e.lineno,
+                colno: e.colno,
+                error: e.error ? e.error.stack : null
+            });
+        });
+        
+        window.addEventListener('unhandledrejection', function(e) {
+            window.errors.push({
+                type: 'unhandledrejection',
+                reason: e.reason ? e.reason.toString() : 'Unknown',
+                stack: e.reason && e.reason.stack ? e.reason.stack : null
+            });
+        });
+        
+        // Override console.error
+        const originalError = console.error;
+        console.error = function(...args) {
+            window.errors.push({
+                type: 'console.error',
+                message: args.map(a => String(a)).join(' ')
+            });
+            originalError.apply(console, args);
+        };
+        
+        // Load the canvas page in an iframe
+        window.addEventListener('load', function() {
+            const iframe = document.createElement('iframe');
+            iframe.src = 'http://localhost:5173/canvas';
+            iframe.style.width = '100%';
+            iframe.style.height = '600px';
+            document.body.appendChild(iframe);
+            
+            // Check for errors after 3 seconds
+            setTimeout(function() {
+                const errorDiv = document.getElementById('errors');
+                if (window.errors.length > 0) {
+                    errorDiv.innerHTML = '<h2>Errors Found:</h2><pre>' + 
+                        JSON.stringify(window.errors, null, 2) + '</pre>';
+                } else {
+                    errorDiv.innerHTML = '<h2>No errors detected in parent window</h2>';
+                }
+                
+                // Try to access iframe errors
+                try {
+                    if (iframe.contentWindow.errors) {
+                        errorDiv.innerHTML += '<h2>Iframe Errors:</h2><pre>' + 
+                            JSON.stringify(iframe.contentWindow.errors, null, 2) + '</pre>';
+                    }
+                } catch(e) {
+                    errorDiv.innerHTML += '<p>Cannot access iframe errors (CORS): ' + e.message + '</p>';
+                }
+            }, 3000);
+        });
+    </script>
+</head>
+<body>
+    <h1>Testing Canvas Page</h1>
+    <div id="errors"></div>
+</body>
+</html>
